@@ -20,7 +20,7 @@ use crate::{
     },
     utils::{
         expression::as_call_expression_without_chain_wrappers,
-        tailwindcss::tailwind_context_for_jsx_attribute,
+        tailwindcss::{class_attribute_context, is_wrap_convertible_string_container},
     },
     write,
 };
@@ -197,7 +197,11 @@ impl<'a> FormatWrite<'a> for AstNode<'_, 'a, JSXExpressionContainer<'a>> {
             }
         } else {
             // JSXAttributeValue
-            let should_inline = !has_comment(f) && should_inline_jsx_expression(self);
+            let should_inline = !has_comment(f)
+                && (should_inline_jsx_expression(self)
+                    // A wrap-convertible class string prints as a template
+                    // when it wraps, so it hugs the braces like one.
+                    || is_wrap_convertible_string_container(self, f));
 
             if should_inline {
                 write!(f, ["{", self.expression(), line_suffix_boundary(), "}"]);
@@ -299,16 +303,16 @@ impl<'a> FormatWrite<'a> for AstNode<'_, 'a, JSXAttribute<'a>> {
         write!(f, self.name());
 
         if let Some(value) = &self.value() {
-            let tailwind_ctx_to_push = tailwind_context_for_jsx_attribute(&self.name, f);
+            let class_ctx_to_push = class_attribute_context(&self.name, f.options());
 
-            if let Some(ctx) = tailwind_ctx_to_push {
-                f.context_mut().push_tailwind_context(ctx);
+            if let Some(ctx) = class_ctx_to_push {
+                f.context_mut().push_class_context(ctx);
             }
 
             write!(f, ["=", value]);
 
-            if tailwind_ctx_to_push.is_some() {
-                f.context_mut().pop_tailwind_context();
+            if class_ctx_to_push.is_some() {
+                f.context_mut().pop_class_context();
             }
         }
     }

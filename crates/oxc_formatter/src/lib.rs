@@ -118,6 +118,10 @@ pub fn format_to_ir<'a>(
     root: JsRoot,
     embedded_in: JsEmbeddedIn,
 ) -> Result<EmbeddedIr<'a>, EmbeddedError> {
+    // A wrapping class string is expanded once its sorted content is known, when a JS root
+    // finalizes its `Document` (`formatter::format`); an embedded program has no such step.
+    options.wrap_class_names = None;
+
     let allocator = session.allocator();
 
     // The code, and the host's text it ends in, if any
