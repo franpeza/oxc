@@ -303,7 +303,11 @@ impl<'a> FormatWrite<'a> for AstNode<'_, 'a, JSXAttribute<'a>> {
         write!(f, self.name());
 
         if let Some(value) = &self.value() {
-            let class_ctx_to_push = class_attribute_context(&self.name, f.options());
+            let class_ctx_to_push = if f.context().has_class_features() {
+                class_attribute_context(&self.name, f.options())
+            } else {
+                None
+            };
 
             if let Some(ctx) = class_ctx_to_push {
                 f.context_mut().push_class_context(ctx);

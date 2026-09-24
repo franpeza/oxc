@@ -42,7 +42,9 @@ impl<'a> Format<'a, JsFormatContext<'a>> for AstNode<'_, 'a, ArenaVec<'a, Argume
         // for both a call and the calls a `MemberChain` prints
         // (an outer context still covers the callee, as the plugin does)
         let class_ctx = match self.parent() {
-            AstNodes::CallExpression(call) => class_function_context(&call.callee, f.options()),
+            AstNodes::CallExpression(call) if f.context().has_class_features() => {
+                class_function_context(&call.callee, f.options())
+            }
             _ => None,
         };
         if let Some(ctx) = class_ctx {

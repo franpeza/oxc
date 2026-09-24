@@ -131,6 +131,10 @@ pub struct JsFormatContext<'ast> {
     /// (`wrap_class_names`), expanded after sorting by `format()`.
     wrapped_class_indices: Vec<usize>,
 
+    /// Whether `sort_tailwindcss` or `wrap_class_names` is configured, computed
+    /// once so the nodes that could open a class context test a single `bool`.
+    has_class_features: bool,
+
     embedding: Embedding,
 }
 
@@ -195,6 +199,8 @@ impl<'ast> JsFormatContext<'ast> {
         options: JsFormatOptions,
     ) -> Self {
         let source_text = SourceText::new(source_text);
+        let has_class_features =
+            options.sort_tailwindcss.is_some() || options.wrap_class_names.is_some();
         Self {
             options,
             source_text,
@@ -205,6 +211,7 @@ impl<'ast> JsFormatContext<'ast> {
             quote_needed_stack: Vec::new(),
             class_context_stack: Vec::new(),
             wrapped_class_indices: Vec::new(),
+            has_class_features,
             embedding: Embedding::default(),
         }
     }
@@ -383,6 +390,12 @@ impl<'ast> JsFormatContext<'ast> {
     /// and not inside a nested non-class call (see [`Self::hide_class_context`]).
     pub fn class_context(&self) -> Option<&ClassContext> {
         self.class_context_stack.last().and_then(Option::as_ref)
+    }
+
+    /// Whether any class feature (`sort_tailwindcss`, `wrap_class_names`) is on.
+    /// With both off, no node opens a class context.
+    pub fn has_class_features(&self) -> bool {
+        self.has_class_features
     }
 
     /// Marks the class at `index` as wrapping to the print width.
