@@ -926,6 +926,9 @@ impl<'a> Printer<'a> {
     /// Prints a [FormatElement::WrappedTailwindClass]'s classes:
     /// flat on one line, or, expanded, as many per line as fit (as a `fill` of them does),
     /// with the string's `tail_width` counted on the last line.
+    /// Out of line and cold, like [`FitsMeasurer::fits_wrapped_class_list`].
+    #[cold]
+    #[inline(never)]
     fn print_wrapped_class_list(
         &mut self,
         text: &'a str,
@@ -1654,29 +1657,39 @@ impl<'a, 'print> FitsMeasurer<'a, 'print> {
                 }
             }
             FormatElement::WrappedTailwindClass { index, .. } => {
-                if let Some(text) = self.state.sorted_tailwind_classes.get(*index as usize) {
-                    if args.mode().is_flat() {
-                        let width = TextWidth::from_text(text, self.options().indent_width);
-                        return Ok(self.fits_text(Text::Text { text, width }));
-                    }
-                    // Expanded, it breaks after its first class whenever the rest doesn't fit,
-                    // as a soft line in an expanded `fill` would
-                    let mut classes = text.split_ascii_whitespace();
-                    if let Some(first) = classes.next() {
-                        let width = TextWidth::from_text(first, self.options().indent_width);
-                        let fits = self.fits_text(Text::Text { text: first, width });
-                        if classes.next().is_some() && !matches!(fits, Fits::No) {
-                            return Ok(Fits::from(!self.must_be_flat));
-                        }
-                        return Ok(fits);
-                    }
-                }
+                return Ok(self.fits_wrapped_class_list(*index as usize, args.mode()));
             }
             // Consumed by the host before printing; contributes no width here.
             FormatElement::EmbedPlaceholder(_) => {}
         }
 
         Ok(Fits::Maybe)
+    }
+
+    /// Measures a [FormatElement::WrappedTailwindClass]: whole when flat;
+    /// expanded, it breaks after its first class whenever the rest doesn't fit,
+    /// as a soft line in an expanded `fill` would.
+    /// Out of line and cold: it keeps `fits_element`, inlined into the measuring loop, small.
+    #[cold]
+    #[inline(never)]
+    fn fits_wrapped_class_list(&mut self, index: usize, mode: PrintMode) -> Fits {
+        let Some(text) = self.state.sorted_tailwind_classes.get(index) else {
+            return Fits::Maybe;
+        };
+        if mode.is_flat() {
+            let width = TextWidth::from_text(text, self.options().indent_width);
+            return self.fits_text(Text::Text { text, width });
+        }
+        let mut classes = text.split_ascii_whitespace();
+        let Some(first) = classes.next() else {
+            return Fits::Maybe;
+        };
+        let width = TextWidth::from_text(first, self.options().indent_width);
+        let fits = self.fits_text(Text::Text { text: first, width });
+        if classes.next().is_some() && !matches!(fits, Fits::No) {
+            return Fits::from(!self.must_be_flat);
+        }
+        fits
     }
 
     fn fits_text(&mut self, text: Text) -> Fits {
