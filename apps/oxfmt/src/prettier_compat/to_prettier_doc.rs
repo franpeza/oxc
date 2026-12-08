@@ -449,6 +449,30 @@ fn convert_elements(
                 }
                 printer.line = LineState::Content;
             }
+            FormatElement::WrappedTailwindClass { .. } | FormatElement::WrappedClassText { .. } => {
+                printer.flush_pending_space(&mut stack)?;
+                let classes = match element {
+                    FormatElement::WrappedTailwindClass { index, .. } => {
+                        state.sorted_tailwind_classes.get(*index as usize).map(String::as_str)
+                    }
+                    FormatElement::WrappedClassText { text, .. } => Some(text.as_str()),
+                    _ => None,
+                };
+                if let Some(classes) = classes {
+                    // A `fill` of the classes separated by `line`, as the printer packs them.
+                    // NOTE: Prettier's `fill` doesn't count what closes the string (`tail_width`) on the last line.
+                    let mut parts = Vec::new();
+                    for class in classes.split_ascii_whitespace() {
+                        if !parts.is_empty() {
+                            parts.push(json!({ "type": "line" }));
+                        }
+                        parts.push(Value::String(class.to_string()));
+                    }
+                    current_children_mut(&mut stack)?
+                        .push(json!({ "type": "fill", "parts": parts }));
+                }
+                printer.line = LineState::Content;
+            }
             FormatElement::EmbedPlaceholder(index) => {
                 // The host splices `${expr}` for each marker before the IR is finalized,
                 // so one should never reach Doc conversion.

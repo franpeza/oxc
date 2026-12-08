@@ -69,6 +69,16 @@ pub enum FormatElement<'a> {
     /// During printing, this will be replaced with the sorted class name.
     TailwindClass(usize),
 
+    /// A class list like [FormatElement::TailwindClass] that wraps to the print width (`wrapClassNames`):
+    /// printed expanded, its classes fill the lines like a `fill` of them separated by `soft_line_break_or_space`,
+    /// each continuation line at the current indention.
+    /// - `tail_width`: the width of what closes the string right after it (a boundary space, the delimiter),
+    ///   which must fit on the last line with the last class
+    WrappedTailwindClass { index: u32, tail_width: u8 },
+
+    /// A class list printed like [FormatElement::WrappedTailwindClass], whose classes need no sorting.
+    WrappedClassText { text: ThinStr<'a>, tail_width: u8 },
+
     /// An embedded-language interpolation placeholder.
     /// The `u32` is the host's expression index (0-based, e.g. the Nth `${expr}` of a css-in-js template).
     /// The host that embeds this IR MUST replace the marker with the interpolation before the document is printed;
@@ -93,6 +103,16 @@ impl std::fmt::Debug for FormatElement<'_> {
             FormatElement::TailwindClass(index) => {
                 fmt.debug_tuple("TailwindClass").field(index).finish()
             }
+            FormatElement::WrappedTailwindClass { index, tail_width } => fmt
+                .debug_struct("WrappedTailwindClass")
+                .field("index", index)
+                .field("tail_width", tail_width)
+                .finish(),
+            FormatElement::WrappedClassText { text, tail_width } => fmt
+                .debug_struct("WrappedClassText")
+                .field("text", text)
+                .field("tail_width", tail_width)
+                .finish(),
             FormatElement::EmbedPlaceholder(index) => {
                 fmt.debug_tuple("EmbedPlaceholder").field(index).finish()
             }
@@ -169,6 +189,16 @@ impl<'a> Interned<'a> {
     pub(crate) fn new(content: ArenaVec<'a, FormatElement<'a>>) -> Self {
         Self(ThinSlice::new(content.into_arena_slice()))
     }
+
+    /// Wraps already arena-allocated content (e.g. a rebuilt copy of [`Self::as_slice`]).
+    pub fn from_slice(content: &'a [FormatElement<'a>]) -> Self {
+        Self(ThinSlice::new(content))
+    }
+
+    /// The interned content, with the arena lifetime (unlike `Deref`).
+    pub fn as_slice(&self) -> &'a [FormatElement<'a>] {
+        self.0.get()
+    }
 }
 
 impl PartialEq for Interned<'_> {
@@ -217,6 +247,12 @@ impl<'a> FormatElement<'a> {
             width: TextWidth::from_text(text, indent_width),
         }
     }
+
+    /// Creates a [FormatElement::WrappedClassText].
+    #[inline]
+    pub fn wrapped_class_text(text: &'a str, tail_width: u8) -> Self {
+        FormatElement::WrappedClassText { text: ThinStr::new(text), tail_width }
+    }
 }
 
 impl FormatElements for FormatElement<'_> {
@@ -239,6 +275,8 @@ impl FormatElements for FormatElement<'_> {
             | FormatElement::Space
             | FormatElement::Tag(_)
             | FormatElement::TailwindClass(_)
+            | FormatElement::WrappedTailwindClass { .. }
+            | FormatElement::WrappedClassText { .. }
             | FormatElement::EmbedPlaceholder(_) => false,
         }
     }

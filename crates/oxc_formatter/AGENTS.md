@@ -42,6 +42,33 @@ The AST glue under `ast_nodes/generated/` comes from `tasks/ast_tools` (`just as
 - Known limitation, left as the plugin does since nobody writes it and a fix would couple every layout check assuming collapsed classes:
   - classes are split on whitespace in the source text, so an escaped whitespace in a JS string or template (`\` + a space, or a line continuation) is torn apart, and the output can fail to re-parse (`"foo bar \⏎"` becomes `"foo bar \"`)
 
+### Wrap class names (`utils/tailwindcss.rs`)
+
+- Inspired by `prettier-plugin-classnames`, but its output is not a goal: the layout follows this formatter's own rules
+  - wrapped lines always sit one level deeper than the line the string starts on (the plugin varies it by position: attributes, ternaries)
+  - a string fits by the usual rules, what follows it on the line included (the plugin measures the string alone,
+    and keeps a single class attribute on the tag line when only the closing `>` overflows)
+  - boundary spaces are trimmed as sorting trims them; a template is never turned back into a quoted string
+  - object keys are not wrapped, and a template literal with `${...}` wraps only between its expressions
+  - only strings in a class position wrap (`narrow_class_context`); the plugin also wraps a template in a comparison
+    or in the argument of a nested non-class call, changing that value
+  - with `syntaxTransformation`, an attribute string holding an HTML character reference (`&amp;`) keeps its quotes
+    and wraps in place: JSX decodes the reference in an attribute string but not in a template
+  - a wrapping class attribute with several classes never takes the single-string-attribute layout,
+    so the layout is the same whether `syntaxTransformation` has turned it into `` {`...`} `` or not
+  - `classNames` is not wrapped out of the box (the plugin always supports it); list it in `functions`
+  - `endingPosition` and `classnamesPrintWidth` are not supported yet; a per-content line width would now cost
+    only the wrapped class lists (`print_wrapped_class_list`), not every file
+- A wrapped JSX attribute string carries the newline into the runtime `className`.
+  Babel collapses it and SWC does not (verified), so a React Compiler build hydrates with a mismatch
+  (facebook/react#35481, prettier-plugin-classnames#113); `syntaxTransformation` prints a template literal instead, which both keep
+- Shares the class context with Tailwind sorting; a string targeted only by wrapping is never registered with the session (so never sorted):
+  its classes go into the IR as they are (`FormatElement::WrappedClassText`)
+- A wrapped class list is one `FormatElement::WrappedTailwindClass`, which the printer prints as a `fill` of the sorted classes (`oxc_formatter_core`'s `print_wrapped_class_list`),
+  so the IR needs no pass after sorting, and an embedded program (`format_to_ir`, e.g. a `jsx` code fence in Markdown or a Vue `<script>`) wraps like a file;
+  requires no `SessionServices`, so it also works in the pure Rust build
+- Covered by `tests/fixtures/js/wrap-class-names/`, whose expected output matches the plugin's except where the points above apply
+
 ### Embedded language formatting
 
 Two directions: xxx-in-js (e.g. CSS in template literals), where this crate is the host, and js-in-xxx (e.g. a Vue `<script>`, `{{ }}`), where it is the child.
