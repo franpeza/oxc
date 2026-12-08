@@ -93,6 +93,10 @@ fn is_wrapped_class_attribute_with_several_classes(
     attribute: &JSXAttributeItem<'_>,
     options: &JsFormatOptions,
 ) -> bool {
+    // With wrapping off, the cheapest check already decides it.
+    if options.wrap_class_names.is_none() {
+        return false;
+    }
     let JSXAttributeItem::Attribute(attr) = attribute else {
         return false;
     };
