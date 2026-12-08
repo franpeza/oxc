@@ -36,7 +36,7 @@ const a = (
 );
 
 const b = tw`bg-gray-100/50 dark:bg-neutral-900/50 border border-zinc-400/30
-dark:border-neutral-500/30 rounded-xl px-4 py-4`;
+  dark:border-neutral-500/30 rounded-xl px-4 py-4`;
 
 ----------------------------------------------------------------
 { printWidth: 100, wrapClassNames: {"functions":["clsx","tw"]} }
@@ -55,6 +55,6 @@ const a = (
 );
 
 const b = tw`bg-gray-100/50 dark:bg-neutral-900/50 border border-zinc-400/30
-dark:border-neutral-500/30 rounded-xl px-4 py-4`;
+  dark:border-neutral-500/30 rounded-xl px-4 py-4`;
 
 ===================== End =====================

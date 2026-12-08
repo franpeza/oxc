@@ -1,5 +1,5 @@
-// A single class attribute stays on the tag line while the string itself
-// fits there, even when the closing `>` or `/>` then overflows.
+// A single class attribute moves onto its own line when the tag doesn't fit,
+// closing `>` or `/>` included.
 const a = <div className="flex items-center justify-between rounded-md border p-111111" />;
 const b = <div className="flex items-center justify-between rounded-md border px-4 py-2">x</div>;
 

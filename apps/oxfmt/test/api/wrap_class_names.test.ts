@@ -60,14 +60,14 @@ describe("Wrap class names", () => {
     expect(result.code).toMatchInlineSnapshot(`
       "const A = clsx(
         \`bg-gray-100/50 dark:bg-neutral-900/50 border border-zinc-400/30
-        dark:border-neutral-500/30 rounded-xl px-4 py-4\`,
+          dark:border-neutral-500/30 rounded-xl px-4 py-4\`,
       );
       "
     `);
     expect(result.errors).toStrictEqual([]);
   });
 
-  it("should normalize a short template argument back to a quoted string", async () => {
+  it("should keep a short template argument as a template", async () => {
     const input = "const A = clsx(`flex items-center gap-2`);";
 
     const result = await format("test.ts", input, {
@@ -75,11 +75,11 @@ describe("Wrap class names", () => {
       wrapClassNames: { functions: ["clsx"] },
     });
 
-    expect(result.code).toBe(`const A = clsx("flex items-center gap-2");\n`);
+    expect(result.code).toBe("const A = clsx(`flex items-center gap-2`);\n");
     expect(result.errors).toStrictEqual([]);
   });
 
-  it("delimiter conversion is idempotent in both directions", async () => {
+  it("delimiter conversion is idempotent", async () => {
     const options = { printWidth: 80, wrapClassNames: { functions: ["clsx"] } };
     for (const input of [
       `const A = clsx("${LONG_CLASSES}");`,
@@ -101,7 +101,7 @@ describe("Wrap class names", () => {
 
     expect(result.code).toMatchInlineSnapshot(`
       "const A = tw\`bg-gray-100/50 dark:bg-neutral-900/50 border border-zinc-400/30
-      dark:border-neutral-500/30 rounded-xl px-4 py-4\`;
+        dark:border-neutral-500/30 rounded-xl px-4 py-4\`;
       "
     `);
     expect(result.errors).toStrictEqual([]);

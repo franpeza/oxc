@@ -31,6 +31,9 @@ const q = clsx(lookup(`c00 c01 c02 c03 c04 c05 c06 c07 c08 c09 c10 c11 c12 c13 c
 const r = clsx(lookup(`x ${"c00 c01 c02 c03 c04 c05 c06 c07 c08 c09 c10 c11 c12 c13 c14 c15 c16 c17 c18 c19 c20 c21"} y`));
 const s = clsx(<div id={"c00 c01 c02 c03 c04 c05 c06 c07 c08 c09 c10 c11 c12 c13 c14 c15 c16 c17 c18 c19 c20 c21"} />);
 
+// Boundary spaces are trimmed, as sorting does, unless a `+` operand needs them
+const t = clsx("  p-2 m-2  ", "  p-2 " + x);
+
 ==================== Output ====================
 ---------------------------------------------------------------
 { printWidth: 80, wrapClassNames: {"functions":["clsx","tw"]} }
@@ -84,26 +87,26 @@ const g = clsx(
 const h = clsx(
   cond
     ? `inline-flex items-center justify-center rounded-md text-sm font-medium
-      ring-offset-background transition-colors`
+        ring-offset-background transition-colors`
     : "p-2",
 );
 const i = clsx(
   cond &&
     `inline-flex items-center justify-center rounded-md text-sm font-medium
-    ring-offset-background transition-colors`,
+      ring-offset-background transition-colors`,
 );
 const j = clsx([
   `inline-flex items-center justify-center rounded-md text-sm font-medium
-  ring-offset-background transition-colors`,
+    ring-offset-background transition-colors`,
 ]);
 const k = clsx({
   root: `inline-flex items-center justify-center rounded-md text-sm font-medium
-  ring-offset-background transition-colors`,
+    ring-offset-background transition-colors`,
 });
 const l = clsx(
   "p-2 " +
     `inline-flex items-center justify-center rounded-md text-sm font-medium
-    ring-offset-background transition-colors`,
+      ring-offset-background transition-colors`,
 );
 // Not wrapped inside `${}` yet (prettier-plugin-classnames wraps it)
 const m = (
@@ -144,6 +147,9 @@ const s = clsx(
     }
   />,
 );
+
+// Boundary spaces are trimmed, as sorting does, unless a `+` operand needs them
+const t = clsx("p-2 m-2", "p-2 " + x);
 
 ----------------------------------------------------------------
 { printWidth: 100, wrapClassNames: {"functions":["clsx","tw"]} }
@@ -197,26 +203,26 @@ const g = clsx(
 const h = clsx(
   cond
     ? `inline-flex items-center justify-center rounded-md text-sm font-medium ring-offset-background
-      transition-colors`
+        transition-colors`
     : "p-2",
 );
 const i = clsx(
   cond &&
     `inline-flex items-center justify-center rounded-md text-sm font-medium ring-offset-background
-    transition-colors`,
+      transition-colors`,
 );
 const j = clsx([
   `inline-flex items-center justify-center rounded-md text-sm font-medium ring-offset-background
-  transition-colors`,
+    transition-colors`,
 ]);
 const k = clsx({
   root: `inline-flex items-center justify-center rounded-md text-sm font-medium
-  ring-offset-background transition-colors`,
+    ring-offset-background transition-colors`,
 });
 const l = clsx(
   "p-2 " +
     `inline-flex items-center justify-center rounded-md text-sm font-medium ring-offset-background
-    transition-colors`,
+      transition-colors`,
 );
 // Not wrapped inside `${}` yet (prettier-plugin-classnames wraps it)
 const m = (
@@ -249,5 +255,8 @@ const s = clsx(
     id={"c00 c01 c02 c03 c04 c05 c06 c07 c08 c09 c10 c11 c12 c13 c14 c15 c16 c17 c18 c19 c20 c21"}
   />,
 );
+
+// Boundary spaces are trimmed, as sorting does, unless a `+` operand needs them
+const t = clsx("p-2 m-2", "p-2 " + x);
 
 ===================== End =====================

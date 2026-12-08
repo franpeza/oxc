@@ -11,8 +11,7 @@ const c = clsx(`${base}-header items-center justify-between gap-4 border-b borde
 // backtick template (a quoted string cannot contain a literal newline)
 const d = clsx("inline-flex items-center justify-center rounded-md text-sm font-medium ring-offset-background transition-colors");
 
-// Delimiter conversion, other direction: a template that fits on one line
-// normalizes to a quoted string
+// A template that fits on one line stays a template
 const e = clsx(`flex items-center gap-2`);
 
 // Short strings keep their quoted form; nested non-class call is untouched

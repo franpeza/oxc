@@ -25,7 +25,7 @@ use crate::{
         format_node_without_trailing_comments::FormatNodeWithoutTrailingComments,
         tailwindcss::{
             class_context_for_class_list, class_function_context, narrow_class_context,
-            try_wrap_convert_template, write_class_template_element,
+            write_class_template_element,
         },
     },
     write,
@@ -36,11 +36,6 @@ use super::FormatWrite;
 impl<'a> FormatWrite<'a> for AstNode<'_, 'a, TemplateLiteral<'a>> {
     fn write(&self, f: &mut JsFormatter<'_, 'a>) {
         if embed::try_format_template_literal(self, f) {
-            return;
-        }
-        // Delimiter conversion in wrapping class contexts (`wrap_class_names`):
-        // an eligible template prints as a quoted string when it fits.
-        if try_wrap_convert_template(self, f) {
             return;
         }
         let template = TemplateLike::TemplateLiteral(self);

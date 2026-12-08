@@ -378,15 +378,8 @@ where
 /// Writes a class marker element; a wrapping one is printed by the printer as a fill of its classes
 /// (see [`FormatElement::WrappedTailwindClass`]), whose last line must also fit `tail_width`:
 /// what closes the string right after the marker (a boundary space, the delimiter).
-///
-/// With `indent`, wrapped lines sit one level deeper than the current
-/// indentation; otherwise they align with it.
-fn write_class_marker(
-    f: &mut JsFormatter<'_, '_>,
-    index: usize,
-    wrap: Option<WrapTail>,
-    indent: bool,
-) {
+/// Its continuation lines sit one level deeper than the current indentation.
+fn write_class_marker(f: &mut JsFormatter<'_, '_>, index: usize, wrap: Option<WrapTail>) {
     let Some(WrapTail(tail_width)) = wrap else {
         f.write_element(FormatElement::TailwindClass(index));
         return;
@@ -394,11 +387,7 @@ fn write_class_marker(
     let index = u32::try_from(index).expect("fewer than `u32::MAX` class strings");
     let marker =
         format_with(|f| f.write_element(FormatElement::WrappedTailwindClass { index, tail_width }));
-    if indent {
-        write!(f, [crate::formatter::prelude::indent(&marker)]);
-    } else {
-        write!(f, [marker]);
-    }
+    write!(f, [crate::formatter::prelude::indent(&marker)]);
 }
 
 /// A wrapping marker's `tail_width`, see [`write_class_marker`].
@@ -411,35 +400,6 @@ impl WrapTail {
         let width = usize::from(trailing_space) + delimiter.len();
         Self(u8::try_from(width).expect("a delimiter is a few characters"))
     }
-}
-
-/// Whether the wrapped lines of a class string (`span`, with this parent)
-/// sit one level deeper than the line the string starts on.
-///
-/// Like prettier-plugin-classnames, that is the case for an attribute's own
-/// value (`className="..."`, `` className={`...`} ``) and for any string
-/// inside a ternary, even one nested in a call there. Elsewhere (`clsx(...)`
-/// arguments, tagged templates) the wrapped lines keep the start line's
-/// indentation.
-fn wraps_one_level_deeper(span: Span, parent: &AstNodes<'_, '_>) -> bool {
-    if matches!(parent, AstNodes::JSXAttribute(_) | AstNodes::JSXExpressionContainer(_)) {
-        return true;
-    }
-    let mut span = span;
-    let mut direct = true;
-    for ancestor in parent.ancestors() {
-        match ancestor {
-            // A branch printed right after `? `/`: ` already gets the extra
-            // level from the ternary's own alignment.
-            AstNodes::ConditionalExpression(conditional) => {
-                return !direct || conditional.test.span().contains_inclusive(span);
-            }
-            AstNodes::ParenthesizedExpression(_) => {}
-            _ => direct = false,
-        }
-        span = ancestor.span();
-    }
-    false
 }
 
 /// Collects a class string for a marker and returns its index.
@@ -506,7 +466,6 @@ fn write_convertible_class_string(
     trimmed: &str,
     ctx: ClassContext,
     spaces: (bool, bool),
-    indent: bool,
     f: &mut JsFormatter<'_, '_>,
 ) {
     let ConvertibleDelimiters { quote, wrapped_open, wrapped_close } = delimiters;
@@ -522,21 +481,13 @@ fn write_convertible_class_string(
             write!(f, text(" "));
         }
         write!(f, quote);
-        // Like the plugin, the quoted form fits when the string itself does,
-        // whatever follows it on the line (`,`, `)`).
-        f.write_element(FormatElement::MeasureAlone);
     });
     let wrapped = format_with(move |f| {
         write!(f, wrapped_open);
         if leading_space {
             write!(f, text(" "));
         }
-        write_class_marker(
-            f,
-            index,
-            Some(WrapTail::closed_by(trailing_space, wrapped_close)),
-            indent,
-        );
+        write_class_marker(f, index, Some(WrapTail::closed_by(trailing_space, wrapped_close)));
         if trailing_space {
             write!(f, text(" "));
         }
@@ -633,13 +584,8 @@ pub fn write_class_string_literal<'a>(
     let is_jsx_attribute = matches!(string_literal.parent(), AstNodes::JSXAttribute(_));
 
     // JSX attribute values always trim their boundary whitespace.
-    let (leading_space, trailing_space) = kept_boundary_spaces(
-        content,
-        string_literal.span,
-        string_literal.ancestors(),
-        !ctx.sort && !is_jsx_attribute,
-        f,
-    );
+    let (leading_space, trailing_space) =
+        kept_boundary_spaces(content, string_literal.span, string_literal.ancestors(), f);
     // Quotes, the kept boundary spaces, and the classes
     let width = 2
         + usize::from(leading_space)
@@ -659,7 +605,6 @@ pub fn write_class_string_literal<'a>(
             trimmed,
             ctx,
             (leading_space, trailing_space),
-            true,
             f,
         );
         return width;
@@ -668,13 +613,11 @@ pub fn write_class_string_literal<'a>(
     // A JSX attribute string may contain newlines and wraps in place;
     // elsewhere wrapping goes through the delimiter conversion.
     if ctx.wrap && !is_jsx_attribute && is_convertible_class_content(content) {
-        let indent = wraps_one_level_deeper(string_literal.span, string_literal.parent());
         write_convertible_class_string(
             ConvertibleDelimiters::template(quote),
             trimmed,
             ctx,
             (leading_space, trailing_space),
-            indent,
             f,
         );
         return width;
@@ -691,7 +634,7 @@ pub fn write_class_string_literal<'a>(
 
     // Class content
     let wrap = (ctx.wrap && is_jsx_attribute).then(|| WrapTail::closed_by(trailing_space, quote));
-    write_class_marker(f, index, wrap, true);
+    write_class_marker(f, index, wrap);
 
     // Trailing space
     if trailing_space {
@@ -705,14 +648,12 @@ pub fn write_class_string_literal<'a>(
 /// Whether a class list keeps its leading and trailing whitespace, as one space each,
 /// where it can't collapse against its surroundings (see [`can_collapse_whitespace`]).
 ///
-/// Sorting trims them unless the surrounding concatenation needs the space
-/// (prettier-plugin-tailwindcss); with `keep`, a wrap-only context in an
-/// expression keeps them (prettier-plugin-classnames).
+/// Sorting and wrapping both trim them unless the surrounding concatenation needs the space
+/// (prettier-plugin-tailwindcss).
 fn kept_boundary_spaces<'a, 'b>(
     content: &str,
     span: Span,
     ancestors: impl Iterator<Item = &'b AstNodes<'b, 'a>>,
-    keep: bool,
     f: &JsFormatter<'_, 'a>,
 ) -> (bool, bool)
 where
@@ -720,8 +661,8 @@ where
 {
     let collapse = can_collapse_whitespace(span, ancestors, f);
     (
-        content.starts_with(|c: char| c.is_ascii_whitespace()) && (!collapse.start || keep),
-        content.ends_with(|c: char| c.is_ascii_whitespace()) && (!collapse.end || keep),
+        content.starts_with(|c: char| c.is_ascii_whitespace()) && !collapse.start,
+        content.ends_with(|c: char| c.is_ascii_whitespace()) && !collapse.end,
     )
 }
 
@@ -744,7 +685,7 @@ pub fn tailwind_single_class_key<'a>(
     let class = classes.next().filter(|_| classes.next().is_none())?;
     // A key is never a `+` operand, so only a template expression context can keep a boundary space
     let (keeps_leading_space, keeps_trailing_space) =
-        kept_boundary_spaces(content, key.span, std::iter::empty(), false, f);
+        kept_boundary_spaces(content, key.span, std::iter::empty(), f);
     (!keeps_leading_space && !keeps_trailing_space).then_some(class)
 }
 
@@ -777,55 +718,6 @@ pub fn is_wrap_convertible_string_container<'a>(
     let text = f.source_text().text_for(string.as_ref());
     text.as_bytes().iter().any(u8::is_ascii_whitespace)
         && is_convertible_class_content(&text[1..text.len() - 1])
-}
-
-/// Writes an untagged, expression-free template literal in a wrapping class
-/// context with [`write_convertible_class_string`].
-///
-/// Returns `false` (writing nothing) when the template is not eligible, so
-/// the caller falls through to the regular template formatting.
-pub fn try_wrap_convert_template<'a>(
-    template: &AstNode<'_, 'a, TemplateLiteral<'a>>,
-    f: &mut JsFormatter<'_, 'a>,
-) -> bool {
-    let Some(ctx) = f.context().class_context().copied() else {
-        return false;
-    };
-    let ctx = narrow_class_context(ctx, template.span, template.ancestors(), f.options());
-    if !ctx.wrap || ctx.preserve_whitespace {
-        return false;
-    }
-    if !template.expressions.is_empty() || template.quasis.len() != 1 {
-        return false;
-    }
-
-    let content = template.quasis[0].value.raw.as_str();
-    // Multiple classes only (single class strings keep their source form),
-    // and the quoted variant must need no re-escaping analysis at all.
-    if !content.as_bytes().iter().any(u8::is_ascii_whitespace) {
-        return false;
-    }
-    if !is_convertible_class_content(content) || content.contains(['"', '\'']) {
-        return false;
-    }
-    let trimmed = content.trim();
-    if trimmed.is_empty() {
-        return false;
-    }
-
-    let spaces = kept_boundary_spaces(content, template.span, template.ancestors(), !ctx.sort, f);
-
-    let quote = f.context().string_quote_style().as_str();
-    let indent = wraps_one_level_deeper(template.span, template.parent());
-    write_convertible_class_string(
-        ConvertibleDelimiters::template(quote),
-        trimmed,
-        ctx,
-        spaces,
-        indent,
-        f,
-    );
-    true
 }
 
 /// Writes a template element (quasi) holding class names (sorted and/or wrapped).
@@ -894,12 +786,6 @@ pub fn write_class_template_element<'a>(
         // middle section can wrap; the boundary prefix/suffix and the
         // separating spaces stay as literal text outside the marker.
         let index = add_class_content(f, sortable.trim(), ctx);
-        let indent = match element.parent() {
-            AstNodes::TemplateLiteral(template) => {
-                wraps_one_level_deeper(template.span(), template.parent())
-            }
-            _ => false,
-        };
         // Trailing space: required if not at end of template, or if binary context requires it
         let need_trailing = !is_last || !suffix.is_empty() || (has_trailing_ws && !collapse.end);
         // Only the last quasi with nothing glued to its end is closed by the backtick;
@@ -911,7 +797,7 @@ pub fn write_class_template_element<'a>(
                 WrapTail(0)
             }
         });
-        write_class_marker(f, index, wrap, indent);
+        write_class_marker(f, index, wrap);
 
         if need_trailing {
             write!(f, text(" "));

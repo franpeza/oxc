@@ -67,7 +67,7 @@ const f =
       className={clsx(
         cond2
           ? `after:absolute after:inset-0 focus-visible:after:ring-2
-            focus-visible:after:ring-blue-500 rounded-md`
+              focus-visible:after:ring-blue-500 rounded-md`
           : "",
         x,
       )}
@@ -98,12 +98,12 @@ const i = cond
 const j = clsx(
   cond
     ? `after:absolute after:inset-0 focus-visible:after:ring-2
-      focus-visible:after:ring-blue-500 rounded-md`
+        focus-visible:after:ring-blue-500 rounded-md`
     : "",
 );
 const k = clsx(
   `after:absolute after:inset-0 focus-visible:after:ring-2
-  focus-visible:after:ring-blue-500 rounded-md`,
+    focus-visible:after:ring-blue-500 rounded-md`,
   x,
 );
 
@@ -157,7 +157,7 @@ const f =
       className={clsx(
         cond2
           ? `after:absolute after:inset-0 focus-visible:after:ring-2
-            focus-visible:after:ring-blue-500 rounded-md`
+              focus-visible:after:ring-blue-500 rounded-md`
           : "",
         x,
       )}
@@ -188,12 +188,12 @@ const i = cond
 const j = clsx(
   cond
     ? `after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-blue-500
-      rounded-md`
+        rounded-md`
     : "",
 );
 const k = clsx(
   `after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-blue-500
-  rounded-md`,
+    rounded-md`,
   x,
 );
 

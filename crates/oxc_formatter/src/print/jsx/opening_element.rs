@@ -4,8 +4,7 @@ use oxc_ast::ast::{JSXAttributeItem, JSXAttributeValue, JSXOpeningElement};
 use oxc_span::GetSpan;
 
 use crate::{
-    ast_nodes::AstNode, best_fitting, format_args, formatter::prelude::*, options::JsFormatOptions,
-    utils::tailwindcss::class_attribute_context, write,
+    ast_nodes::AstNode, formatter::prelude::*, utils::tailwindcss::class_attribute_context, write,
 };
 
 pub struct FormatOpeningElement<'a, 'b> {
@@ -49,13 +48,9 @@ impl<'a, 'b> FormatOpeningElement<'a, 'b> {
             && !name_has_comment
             && !last_attribute_has_comment
             && string_literal_attribute_has_line_break(&attributes[0], f) == Some(false)
+            && !wraps_class_names(&attributes[0], f)
         {
-            // A wrapped class attribute with several classes can move onto its own line
-            if is_wrapped_class_attribute_with_several_classes(&attributes[0], f.options()) {
-                OpeningElementLayout::SingleWrappedClassAttribute
-            } else {
-                OpeningElementLayout::SingleStringAttribute
-            }
+            OpeningElementLayout::SingleStringAttribute
         } else {
             OpeningElementLayout::IndentAttributes { name_has_comment, last_attribute_has_comment }
         }
@@ -86,15 +81,12 @@ fn string_literal_attribute_has_line_break(
     Some(!collapses_whitespace)
 }
 
-/// Returns `true` if `wrap_class_names` wraps this attribute's string literal value,
-/// and it holds more than one class
-/// (strings kept verbatim by `sortTailwindcss.preserveWhitespace` are not wrapped).
-fn is_wrapped_class_attribute_with_several_classes(
-    attribute: &JSXAttributeItem<'_>,
-    options: &JsFormatOptions,
-) -> bool {
+/// Whether `wrap_class_names` wraps this attribute's string literal value, holding more than one class:
+/// it takes the default layout, which breaks the attributes onto their own lines before the classes wrap,
+/// whatever form the value has (`syntaxTransformation` turns it into `` {`...`} ``)
+fn wraps_class_names(attribute: &JSXAttributeItem<'_>, f: &JsFormatter<'_, '_>) -> bool {
     // With wrapping off, the cheapest check already decides it.
-    if options.wrap_class_names.is_none() {
+    if f.options().wrap_class_names.is_none() {
         return false;
     }
     let JSXAttributeItem::Attribute(attr) = attribute else {
@@ -103,7 +95,7 @@ fn is_wrapped_class_attribute_with_several_classes(
     let Some(JSXAttributeValue::StringLiteral(string)) = &attr.value else {
         return false;
     };
-    class_attribute_context(&attr.name, options)
+    class_attribute_context(&attr.name, f.options())
         .is_some_and(|ctx| ctx.wrap && !ctx.preserve_whitespace)
         && string
             .value
@@ -130,28 +122,6 @@ impl<'a> Format<'a, JsFormatContext<'a>> for FormatOpeningElement<'a, '_> {
                     f,
                     [format_open, space(), self.attributes(), attribute_spacing, format_close]
                 );
-            }
-            OpeningElementLayout::SingleWrappedClassAttribute => {
-                // Like Prettier with prettier-plugin-classnames: the attribute
-                // stays on the tag line when the class string itself fits there,
-                // even if the closing `>` or `/>` then overflows.
-                let hugged = format_with(|f| {
-                    write!(f, [format_open, space(), self.attributes()]);
-                    if self.is_self_closing {
-                        write!(f, [space()]);
-                    }
-                    f.write_element(FormatElement::MeasureAlone);
-                });
-                let broken = format_with(|f| {
-                    write!(
-                        f,
-                        [format_open, indent(&format_args!(hard_line_break(), self.attributes()))]
-                    );
-                    if self.is_self_closing || !f.options().bracket_same_line.value() {
-                        write!(f, [hard_line_break()]);
-                    }
-                });
-                write!(f, [best_fitting!(hugged, broken), format_close]);
             }
             OpeningElementLayout::IndentAttributes {
                 name_has_comment,
@@ -207,12 +177,6 @@ pub enum OpeningElementLayout {
     /// <div tooltip="A very long tooltip text that would otherwise make the attribute break onto the same line but it is not because of the single string layout" more></div>;
     /// ```
     SingleStringAttribute,
-
-    /// Opening element with a single class attribute that `wrap_class_names` wraps.
-    ///
-    /// The attribute stays on the tag line while its class string fits there;
-    /// otherwise it moves onto its own line, where the classes wrap.
-    SingleWrappedClassAttribute,
 
     /// Default layout that indents the attributes and formats each attribute on its own line.
     ///

@@ -26,3 +26,6 @@ const p = clsx(sql`select aaaa, bbbb, cccc, dddd, eeee, ffff, gggg, hhhh, iiii, 
 const q = clsx(lookup(`c00 c01 c02 c03 c04 c05 c06 c07 c08 c09 c10 c11 c12 c13 c14 c15 c16 c17 c18 c19 c20 c21`));
 const r = clsx(lookup(`x ${"c00 c01 c02 c03 c04 c05 c06 c07 c08 c09 c10 c11 c12 c13 c14 c15 c16 c17 c18 c19 c20 c21"} y`));
 const s = clsx(<div id={"c00 c01 c02 c03 c04 c05 c06 c07 c08 c09 c10 c11 c12 c13 c14 c15 c16 c17 c18 c19 c20 c21"} />);
+
+// Boundary spaces are trimmed, as sorting does, unless a `+` operand needs them
+const t = clsx("  p-2 m-2  ", "  p-2 " + x);

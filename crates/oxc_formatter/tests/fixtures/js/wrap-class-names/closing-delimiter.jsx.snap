@@ -33,7 +33,7 @@ const a = (
 // Same for the closing backtick of a template.
 const b = clsx(
   `text-sm text-sm text-sm text-sm text-sm text-sm text-sm text-sm text-sm px-3
-  px-3 px-3 px-3 px-3 px-3 px-3 px-3 px-3 px-3 px-3 px-3 abcdef`,
+    px-3 px-3 px-3 px-3 px-3 px-3 px-3 px-3 px-3 px-3 px-3 abcdef`,
 );
 
 ----------------------------------------------------------------
@@ -54,7 +54,7 @@ const a = (
 // Same for the closing backtick of a template.
 const b = clsx(
   `text-sm text-sm text-sm text-sm text-sm text-sm text-sm text-sm text-sm px-3 px-3 px-3 px-3 px-3
-  px-3 px-3 px-3 px-3 px-3 px-3 px-3 abcdef`,
+    px-3 px-3 px-3 px-3 px-3 px-3 px-3 abcdef`,
 );
 
 ===================== End =====================

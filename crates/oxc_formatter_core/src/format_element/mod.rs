@@ -64,11 +64,6 @@ pub enum FormatElement<'a> {
     /// A [Tag] that marks the start/end of some content to which some special formatting is applied.
     Tag(Tag),
 
-    /// Ends a best-fitting variant (right before its closing entry tag) that is tested on its own:
-    /// the content following the best fitting element on the same line doesn't count toward whether it fits.
-    /// Prints nothing.
-    MeasureAlone,
-
     /// A Tailwind CSS class sorting marker.
     /// The usize is an index into the collected tailwind classes array.
     /// During printing, this will be replaced with the sorted class name.
@@ -113,7 +108,6 @@ impl std::fmt::Debug for FormatElement<'_> {
             FormatElement::EmbedPlaceholder(index) => {
                 fmt.debug_tuple("EmbedPlaceholder").field(index).finish()
             }
-            FormatElement::MeasureAlone => write!(fmt, "MeasureAlone"),
         }
     }
 }
@@ -268,8 +262,7 @@ impl FormatElements for FormatElement<'_> {
             | FormatElement::Tag(_)
             | FormatElement::TailwindClass(_)
             | FormatElement::WrappedTailwindClass { .. }
-            | FormatElement::EmbedPlaceholder(_)
-            | FormatElement::MeasureAlone => false,
+            | FormatElement::EmbedPlaceholder(_) => false,
         }
     }
 
