@@ -1,0 +1,36 @@
+---
+source: crates/oxc_formatter/tests/fixtures/mod.rs
+assertion_line: 134
+---
+==================== Input ====================
+x = (
+  <span>
+    {a}
+    {b ?? `cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc`} on {d}
+  </span>
+);
+
+==================== Output ====================
+------------------
+{ printWidth: 80 }
+------------------
+x = (
+  <span>
+    {a}
+    {b ??
+      `cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc`} on{" "}
+    {d}
+  </span>
+);
+
+-------------------
+{ printWidth: 100 }
+-------------------
+x = (
+  <span>
+    {a}
+    {b ?? `cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc`} on {d}
+  </span>
+);
+
+===================== End =====================
