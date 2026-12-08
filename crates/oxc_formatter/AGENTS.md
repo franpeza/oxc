@@ -62,7 +62,8 @@ The AST glue under `ast_nodes/generated/` comes from `tasks/ast_tools` (`just as
 - A wrapped JSX attribute string carries the newline into the runtime `className`.
   Babel collapses it and SWC does not (verified), so a React Compiler build hydrates with a mismatch
   (facebook/react#35481, prettier-plugin-classnames#113); `syntaxTransformation` prints a template literal instead, which both keep
-- Shares the class context and class collection with Tailwind sorting; strings targeted only by wrapping are never sent to the sorter
+- Shares the class context with Tailwind sorting; a string targeted only by wrapping is never registered with the session (so never sorted):
+  its classes go into the IR as they are (`FormatElement::WrappedClassText`)
 - A wrapped class list is one `FormatElement::WrappedTailwindClass`, which the printer prints as a `fill` of the sorted classes (`oxc_formatter_core`'s `print_wrapped_class_list`),
   so the IR needs no pass after sorting, and an embedded program (`format_to_ir`, e.g. a `jsx` code fence in Markdown or a Vue `<script>`) wraps like a file;
   requires no `SessionServices`, so it also works in the pure Rust build

@@ -76,6 +76,9 @@ pub enum FormatElement<'a> {
     ///   which must fit on the last line with the last class
     WrappedTailwindClass { index: u32, tail_width: u8 },
 
+    /// A class list printed like [FormatElement::WrappedTailwindClass], whose classes need no sorting.
+    WrappedClassText { text: ThinStr<'a>, tail_width: u8 },
+
     /// An embedded-language interpolation placeholder.
     /// The `u32` is the host's expression index (0-based, e.g. the Nth `${expr}` of a css-in-js template).
     /// The host that embeds this IR MUST replace the marker with the interpolation before the document is printed;
@@ -103,6 +106,11 @@ impl std::fmt::Debug for FormatElement<'_> {
             FormatElement::WrappedTailwindClass { index, tail_width } => fmt
                 .debug_struct("WrappedTailwindClass")
                 .field("index", index)
+                .field("tail_width", tail_width)
+                .finish(),
+            FormatElement::WrappedClassText { text, tail_width } => fmt
+                .debug_struct("WrappedClassText")
+                .field("text", text)
                 .field("tail_width", tail_width)
                 .finish(),
             FormatElement::EmbedPlaceholder(index) => {
@@ -239,6 +247,12 @@ impl<'a> FormatElement<'a> {
             width: TextWidth::from_text(text, indent_width),
         }
     }
+
+    /// Creates a [FormatElement::WrappedClassText].
+    #[inline]
+    pub fn wrapped_class_text(text: &'a str, tail_width: u8) -> Self {
+        FormatElement::WrappedClassText { text: ThinStr::new(text), tail_width }
+    }
 }
 
 impl FormatElements for FormatElement<'_> {
@@ -262,6 +276,7 @@ impl FormatElements for FormatElement<'_> {
             | FormatElement::Tag(_)
             | FormatElement::TailwindClass(_)
             | FormatElement::WrappedTailwindClass { .. }
+            | FormatElement::WrappedClassText { .. }
             | FormatElement::EmbedPlaceholder(_) => false,
         }
     }

@@ -417,6 +417,14 @@ impl<'a> Printer<'a> {
                     );
                 }
             }
+            FormatElement::WrappedClassText { text, tail_width } => {
+                self.print_wrapped_class_list(
+                    text.as_str(),
+                    usize::from(*tail_width),
+                    args.mode(),
+                    indent_stack.indention(),
+                );
+            }
             FormatElement::EmbedPlaceholder(index) => {
                 // The embedding host must replace this marker before printing.
                 // If one survives, it would silently vanish from the output,
@@ -1657,7 +1665,12 @@ impl<'a, 'print> FitsMeasurer<'a, 'print> {
                 }
             }
             FormatElement::WrappedTailwindClass { index, .. } => {
-                return Ok(self.fits_wrapped_class_list(*index as usize, args.mode()));
+                if let Some(text) = self.state.sorted_tailwind_classes.get(*index as usize) {
+                    return Ok(self.fits_wrapped_class_list(text, args.mode()));
+                }
+            }
+            FormatElement::WrappedClassText { text, .. } => {
+                return Ok(self.fits_wrapped_class_list(text.as_str(), args.mode()));
             }
             // Consumed by the host before printing; contributes no width here.
             FormatElement::EmbedPlaceholder(_) => {}
@@ -1666,16 +1679,13 @@ impl<'a, 'print> FitsMeasurer<'a, 'print> {
         Ok(Fits::Maybe)
     }
 
-    /// Measures a [FormatElement::WrappedTailwindClass]: whole when flat;
+    /// Measures a [FormatElement::WrappedTailwindClass] or [FormatElement::WrappedClassText]: whole when flat;
     /// expanded, it breaks after its first class whenever the rest doesn't fit,
     /// as a soft line in an expanded `fill` would.
     /// Out of line and cold: it keeps `fits_element`, inlined into the measuring loop, small.
     #[cold]
     #[inline(never)]
-    fn fits_wrapped_class_list(&mut self, index: usize, mode: PrintMode) -> Fits {
-        let Some(text) = self.state.sorted_tailwind_classes.get(index) else {
-            return Fits::Maybe;
-        };
+    fn fits_wrapped_class_list(&mut self, text: &str, mode: PrintMode) -> Fits {
         if mode.is_flat() {
             let width = TextWidth::from_text(text, self.options().indent_width);
             return self.fits_text(Text::Text { text, width });

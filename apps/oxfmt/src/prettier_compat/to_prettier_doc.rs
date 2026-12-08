@@ -449,9 +449,16 @@ fn convert_elements(
                 }
                 printer.line = LineState::Content;
             }
-            FormatElement::WrappedTailwindClass { index, .. } => {
+            FormatElement::WrappedTailwindClass { .. } | FormatElement::WrappedClassText { .. } => {
                 printer.flush_pending_space(&mut stack)?;
-                if let Some(classes) = state.sorted_tailwind_classes.get(*index as usize) {
+                let classes = match element {
+                    FormatElement::WrappedTailwindClass { index, .. } => {
+                        state.sorted_tailwind_classes.get(*index as usize).map(String::as_str)
+                    }
+                    FormatElement::WrappedClassText { text, .. } => Some(text.as_str()),
+                    _ => None,
+                };
+                if let Some(classes) = classes {
                     // A `fill` of the classes separated by `line`, as the printer packs them.
                     // NOTE: Prettier's `fill` doesn't count what closes the string (`tail_width`) on the last line.
                     let mut parts = Vec::new();

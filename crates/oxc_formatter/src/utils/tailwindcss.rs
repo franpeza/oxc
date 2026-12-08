@@ -375,18 +375,39 @@ where
 // Write Functions
 // ============================================================================
 
-/// Writes a class marker element; a wrapping one is printed by the printer as a fill of its classes
+/// A class string's content as [`add_class_content`] collected it.
+#[derive(Clone, Copy)]
+enum ClassContent<'a> {
+    /// Registered with the session, sorted when the root finalizes: printed by index.
+    Sorted(usize),
+    /// Targeted only by wrapping, never sorted: printed as is.
+    Unsorted(&'a str),
+}
+
+/// Writes a class string's content; a wrapping one is printed by the printer as a fill of its classes
 /// (see [`FormatElement::WrappedTailwindClass`]), whose last line must also fit `tail_width`:
-/// what closes the string right after the marker (a boundary space, the delimiter).
+/// what closes the string right after the classes (a boundary space, the delimiter).
 /// Its continuation lines sit one level deeper than the current indentation.
-fn write_class_marker(f: &mut JsFormatter<'_, '_>, index: usize, wrap: Option<WrapTail>) {
+fn write_class_marker<'a>(
+    f: &mut JsFormatter<'_, 'a>,
+    content: ClassContent<'a>,
+    wrap: Option<WrapTail>,
+) {
     let Some(WrapTail(tail_width)) = wrap else {
-        f.write_element(FormatElement::TailwindClass(index));
+        match content {
+            ClassContent::Sorted(index) => f.write_element(FormatElement::TailwindClass(index)),
+            ClassContent::Unsorted(classes) => write!(f, text(classes)),
+        }
         return;
     };
-    let index = u32::try_from(index).expect("fewer than `u32::MAX` class strings");
-    let marker =
-        format_with(|f| f.write_element(FormatElement::WrappedTailwindClass { index, tail_width }));
+    let element = match content {
+        ClassContent::Sorted(index) => {
+            let index = u32::try_from(index).expect("fewer than `u32::MAX` class strings");
+            FormatElement::WrappedTailwindClass { index, tail_width }
+        }
+        ClassContent::Unsorted(classes) => FormatElement::wrapped_class_text(classes, tail_width),
+    };
+    let marker = format_once(|f| f.write_element(element));
     write!(f, [crate::formatter::prelude::indent(&marker)]);
 }
 
@@ -402,29 +423,35 @@ impl WrapTail {
     }
 }
 
-/// Collects a class string for a marker and returns its index.
+/// Collects a class string's content for [`write_class_marker`].
 ///
 /// In wrapping contexts, whitespace runs (including newlines left by a
 /// previous wrap) collapse to single spaces, so the unwrapped form is always
-/// a legal single-line string. Only sorting contexts are sent to the sorter.
-fn add_class_content(f: &JsFormatter<'_, '_>, trimmed: &str, ctx: ClassContext) -> usize {
-    let content =
-        if ctx.wrap && trimmed.as_bytes().iter().any(|b| b.is_ascii_whitespace() && *b != b' ') {
-            let mut out = String::with_capacity(trimmed.len());
-            for class in trimmed.split_ascii_whitespace() {
-                if !out.is_empty() {
-                    out.push(' ');
-                }
-                out.push_str(class);
+/// a legal single-line string. Only sorting contexts register it with the session,
+/// for the sorter; a wrap-only one goes into the IR as text.
+fn add_class_content<'a>(
+    f: &JsFormatter<'_, 'a>,
+    trimmed: &str,
+    ctx: ClassContext,
+) -> ClassContent<'a> {
+    let collapse =
+        ctx.wrap && trimmed.as_bytes().iter().any(|b| b.is_ascii_whitespace() && *b != b' ');
+    let collapsed = collapse.then(|| {
+        let mut out = String::with_capacity(trimmed.len());
+        for class in trimmed.split_ascii_whitespace() {
+            if !out.is_empty() {
+                out.push(' ');
             }
-            out
-        } else {
-            trimmed.to_string()
-        };
+            out.push_str(class);
+        }
+        out
+    });
     if ctx.sort {
-        f.session().add_tailwind_class(content)
+        let content = collapsed.unwrap_or_else(|| trimmed.to_string());
+        ClassContent::Sorted(f.session().add_tailwind_class(content))
     } else {
-        f.session().add_unsorted_class(content)
+        let content = collapsed.as_deref().unwrap_or(trimmed);
+        ClassContent::Unsorted(f.allocator().alloc_str(content))
     }
 }
 
@@ -470,13 +497,13 @@ fn write_convertible_class_string(
 ) {
     let ConvertibleDelimiters { quote, wrapped_open, wrapped_close } = delimiters;
     let (leading_space, trailing_space) = spaces;
-    let index = add_class_content(f, trimmed, ctx);
+    let content = add_class_content(f, trimmed, ctx);
     let flat = format_with(move |f| {
         write!(f, quote);
         if leading_space {
             write!(f, text(" "));
         }
-        f.write_element(FormatElement::TailwindClass(index));
+        write_class_marker(f, content, None);
         if trailing_space {
             write!(f, text(" "));
         }
@@ -487,7 +514,7 @@ fn write_convertible_class_string(
         if leading_space {
             write!(f, text(" "));
         }
-        write_class_marker(f, index, Some(WrapTail::closed_by(trailing_space, wrapped_close)));
+        write_class_marker(f, content, Some(WrapTail::closed_by(trailing_space, wrapped_close)));
         if trailing_space {
             write!(f, text(" "));
         }
@@ -623,7 +650,7 @@ pub fn write_class_string_literal<'a>(
         return width;
     }
 
-    let index = add_class_content(f, trimmed, ctx);
+    let content = add_class_content(f, trimmed, ctx);
 
     write!(f, quote);
 
@@ -634,7 +661,7 @@ pub fn write_class_string_literal<'a>(
 
     // Class content
     let wrap = (ctx.wrap && is_jsx_attribute).then(|| WrapTail::closed_by(trailing_space, quote));
-    write_class_marker(f, index, wrap);
+    write_class_marker(f, content, wrap);
 
     // Trailing space
     if trailing_space {
@@ -785,7 +812,7 @@ pub fn write_class_template_element<'a>(
         // Template literals may contain literal newlines, so the sortable
         // middle section can wrap; the boundary prefix/suffix and the
         // separating spaces stay as literal text outside the marker.
-        let index = add_class_content(f, sortable.trim(), ctx);
+        let content = add_class_content(f, sortable.trim(), ctx);
         // Trailing space: required if not at end of template, or if binary context requires it
         let need_trailing = !is_last || !suffix.is_empty() || (has_trailing_ws && !collapse.end);
         // Only the last quasi with nothing glued to its end is closed by the backtick;
@@ -797,7 +824,7 @@ pub fn write_class_template_element<'a>(
                 WrapTail(0)
             }
         });
-        write_class_marker(f, index, wrap);
+        write_class_marker(f, content, wrap);
 
         if need_trailing {
             write!(f, text(" "));
