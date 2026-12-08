@@ -467,6 +467,13 @@ where
                         w!(f, [ContentArrayStart]);
                     }
                 }
+                FormatElement::WrappedTailwindClass { index, .. } => {
+                    w!(f, [token("wrapped(")]);
+                    if let Some(class) = f.context().get_tailwind_class(*index as usize) {
+                        w!(f, [text(f.allocator().alloc_str(class))]);
+                    }
+                    w!(f, [token(")")]);
+                }
                 FormatElement::TailwindClass(index) => {
                     let class = f.context().get_tailwind_class(*index);
                     if let Some(class) = class {

@@ -375,22 +375,41 @@ where
 // Write Functions
 // ============================================================================
 
-/// Writes a class marker element. A wrapping marker is recorded on the
-/// context, so `format()` expands it into a fill after sorting.
+/// Writes a class marker element; a wrapping one is printed by the printer as a fill of its classes
+/// (see [`FormatElement::WrappedTailwindClass`]), whose last line must also fit `tail_width`:
+/// what closes the string right after the marker (a boundary space, the delimiter).
 ///
 /// With `indent`, wrapped lines sit one level deeper than the current
 /// indentation; otherwise they align with it.
-fn write_class_marker(f: &mut JsFormatter<'_, '_>, index: usize, wrap: bool, indent: bool) {
-    if !wrap {
+fn write_class_marker(
+    f: &mut JsFormatter<'_, '_>,
+    index: usize,
+    wrap: Option<WrapTail>,
+    indent: bool,
+) {
+    let Some(WrapTail(tail_width)) = wrap else {
         f.write_element(FormatElement::TailwindClass(index));
         return;
-    }
-    f.context_mut().mark_class_wrapped(index);
-    let marker = format_with(|f| f.write_element(FormatElement::TailwindClass(index)));
+    };
+    let index = u32::try_from(index).expect("fewer than `u32::MAX` class strings");
+    let marker =
+        format_with(|f| f.write_element(FormatElement::WrappedTailwindClass { index, tail_width }));
     if indent {
         write!(f, [crate::formatter::prelude::indent(&marker)]);
     } else {
         write!(f, [marker]);
+    }
+}
+
+/// A wrapping marker's `tail_width`, see [`write_class_marker`].
+#[derive(Clone, Copy)]
+struct WrapTail(u8);
+
+impl WrapTail {
+    /// A boundary space (if kept) and `delimiter` close the string right after the classes.
+    fn closed_by(trailing_space: bool, delimiter: &str) -> Self {
+        let width = usize::from(trailing_space) + delimiter.len();
+        Self(u8::try_from(width).expect("a delimiter is a few characters"))
     }
 }
 
@@ -481,9 +500,7 @@ fn has_html_character_reference(content: &str) -> bool {
 /// normalizes to `"a b"` and a long `"..."` becomes a wrapped template,
 /// like prettier-plugin-classnames' delimiter conversion.
 ///
-/// The quoted form gets its own class entry that never wraps: a buffer that
-/// removes soft line breaks (e.g. inside `${}`) prints it without flat mode,
-/// so a shared, wrapping entry could break inside the quotes.
+/// Both forms print the same class entry; only the wrapped form's marker wraps.
 fn write_convertible_class_string(
     delimiters: ConvertibleDelimiters,
     trimmed: &str,
@@ -494,14 +511,13 @@ fn write_convertible_class_string(
 ) {
     let ConvertibleDelimiters { quote, wrapped_open, wrapped_close } = delimiters;
     let (leading_space, trailing_space) = spaces;
-    let flat_index = add_class_content(f, trimmed, ctx);
     let index = add_class_content(f, trimmed, ctx);
     let flat = format_with(move |f| {
         write!(f, quote);
         if leading_space {
             write!(f, text(" "));
         }
-        f.write_element(FormatElement::TailwindClass(flat_index));
+        f.write_element(FormatElement::TailwindClass(index));
         if trailing_space {
             write!(f, text(" "));
         }
@@ -515,7 +531,12 @@ fn write_convertible_class_string(
         if leading_space {
             write!(f, text(" "));
         }
-        write_class_marker(f, index, true, indent);
+        write_class_marker(
+            f,
+            index,
+            Some(WrapTail::closed_by(trailing_space, wrapped_close)),
+            indent,
+        );
         if trailing_space {
             write!(f, text(" "));
         }
@@ -669,7 +690,8 @@ pub fn write_class_string_literal<'a>(
     }
 
     // Class content
-    write_class_marker(f, index, ctx.wrap && is_jsx_attribute, true);
+    let wrap = (ctx.wrap && is_jsx_attribute).then(|| WrapTail::closed_by(trailing_space, quote));
+    write_class_marker(f, index, wrap, true);
 
     // Trailing space
     if trailing_space {
@@ -878,10 +900,19 @@ pub fn write_class_template_element<'a>(
             }
             _ => false,
         };
-        write_class_marker(f, index, ctx.wrap, indent);
-
         // Trailing space: required if not at end of template, or if binary context requires it
         let need_trailing = !is_last || !suffix.is_empty() || (has_trailing_ws && !collapse.end);
+        // Only the last quasi with nothing glued to its end is closed by the backtick;
+        // before a suffix or `${`, nothing after the classes must fit with them
+        let wrap = ctx.wrap.then(|| {
+            if is_last && suffix.is_empty() {
+                WrapTail::closed_by(need_trailing, "`")
+            } else {
+                WrapTail(0)
+            }
+        });
+        write_class_marker(f, index, wrap, indent);
+
         if need_trailing {
             write!(f, text(" "));
         }

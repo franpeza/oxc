@@ -1,4 +1,4 @@
-use std::{mem, sync::Arc};
+use std::sync::Arc;
 
 use oxc_ast::Comment;
 use oxc_formatter_core::{FormatElement, SourceText};
@@ -127,10 +127,6 @@ pub struct JsFormatContext<'ast> {
     /// - `None` hides the context below it, inside a nested non-class call
     class_context_stack: Vec<Option<ClassContext>>,
 
-    /// Indices into the session's class scope whose marker wraps to the print width
-    /// (`wrap_class_names`), expanded after sorting by `format()`.
-    wrapped_class_indices: Vec<usize>,
-
     /// Whether `sort_tailwindcss` or `wrap_class_names` is configured, computed
     /// once so the nodes that could open a class context test a single `bool`.
     has_class_features: bool,
@@ -210,7 +206,6 @@ impl<'ast> JsFormatContext<'ast> {
             arrow_assignment_layout: None,
             quote_needed_stack: Vec::new(),
             class_context_stack: Vec::new(),
-            wrapped_class_indices: Vec::new(),
             has_class_features,
             embedding: Embedding::default(),
         }
@@ -396,15 +391,5 @@ impl<'ast> JsFormatContext<'ast> {
     /// With both off, no node opens a class context.
     pub fn has_class_features(&self) -> bool {
         self.has_class_features
-    }
-
-    /// Marks the class at `index` as wrapping to the print width.
-    pub fn mark_class_wrapped(&mut self, index: usize) {
-        self.wrapped_class_indices.push(index);
-    }
-
-    /// Take the indices marked with [`Self::mark_class_wrapped`].
-    pub fn take_wrapped_class_indices(&mut self) -> Vec<usize> {
-        mem::take(&mut self.wrapped_class_indices)
     }
 }

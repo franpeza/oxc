@@ -305,8 +305,8 @@ ${result.code}`,
     }
   });
 
-  // An embedded program's classes are sorted by its parent root, which has no expansion step.
-  it("should not wrap inside a Markdown code fence", async () => {
+  // An embedded program's classes are printed by its parent root's printer, which wraps them too.
+  it("should wrap inside a Markdown code fence", async () => {
     const input = `# Title
 
 \`\`\`jsx
@@ -324,7 +324,10 @@ const A = <div className="${LONG_CLASSES}">Hello</div>;
 
       \`\`\`jsx
       const A = (
-        <div className="bg-gray-100/50 dark:bg-neutral-900/50 border border-zinc-400/30 dark:border-neutral-500/30 rounded-xl px-4 py-4">
+        <div
+          className="bg-gray-100/50 dark:bg-neutral-900/50 border border-zinc-400/30
+            dark:border-neutral-500/30 rounded-xl px-4 py-4"
+        >
           Hello
         </div>
       );

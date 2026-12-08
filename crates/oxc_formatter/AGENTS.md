@@ -42,7 +42,7 @@ The AST glue under `ast_nodes/generated/` comes from `tasks/ast_tools` (`just as
 - Known limitation, left as the plugin does since nobody writes it and a fix would couple every layout check assuming collapsed classes:
   - classes are split on whitespace in the source text, so an escaped whitespace in a JS string or template (`\` + a space, or a line continuation) is torn apart, and the output can fail to re-parse (`"foo bar \⏎"` becomes `"foo bar \"`)
 
-### Wrap class names (`utils/tailwindcss.rs`, `ir_transform/wrap_class_names/`)
+### Wrap class names (`utils/tailwindcss.rs`)
 
 - Derived from `prettier-plugin-classnames`, but not fully compatible
   - object keys are not wrapped, and a template literal with `${...}` wraps only between its expressions
@@ -62,8 +62,9 @@ The AST glue under `ast_nodes/generated/` comes from `tasks/ast_tools` (`just as
   Babel collapses it and SWC does not (verified), so a React Compiler build hydrates with a mismatch
   (facebook/react#35481, prettier-plugin-classnames#113); `syntaxTransformation` prints a template literal instead, which both keep
 - Shares the class context and class collection with Tailwind sorting; strings targeted only by wrapping are never sent to the sorter
-- Wrapped classes are marked by index during IR construction and expanded into a `fill` after sorting (`formatter::format` → `ir_transform/wrap_class_names/`); requires no `SessionServices`, so it also works in the pure Rust build
-- An embedded program (`format_to_ir`, e.g. a `jsx` code fence in Markdown) is not wrapped: its classes are sorted by the parent root, which has no expansion step
+- A wrapped class list is one `FormatElement::WrappedTailwindClass`, which the printer prints as a `fill` of the sorted classes (`oxc_formatter_core`'s `print_wrapped_class_list`),
+  so the IR needs no pass after sorting, and an embedded program (`format_to_ir`, e.g. a `jsx` code fence in Markdown or a Vue `<script>`) wraps like a file;
+  requires no `SessionServices`, so it also works in the pure Rust build
 - Covered by `tests/fixtures/js/wrap-class-names/`, whose expected output matches the plugin's except where the points above apply
 
 ### Embedded language formatting
